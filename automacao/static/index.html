@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MapSec Identity — RBAC & IGA</title>
+  <link rel="icon" type="image/png" href="/static/secshield.png?v=1" />
+  <style>
+    :root{
+      --bg:#0b0e19; --card:#121527; --ink:#eef0ff; --ink-dim:#AAB0D5;
+      --brand:#6847ff; --brand-2:#2b6aff; --ok:#18c29c; --warn:#ffd166; --danger:#ff6b6b;
+      --muted:#1a1f3a;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(1200px 600px at 70% -10%, rgba(104,71,255,.25), transparent 50%), var(--bg); color:var(--ink); font:16px/1.5 Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial}
+    a{color:var(--brand-2);text-decoration:none}
+    .container{max-width:1080px;margin:0 auto;padding:32px}
+    .nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .brand{display:flex;gap:10px;align-items:center;font-weight:800;font-size:22px;letter-spacing:.3px}
+    .brand img{width:30px;height:30px;border-radius:4px}
+    .chip{padding:6px 10px;border-radius:999px;background:linear-gradient(90deg,var(--brand),var(--brand-2)); color:white; font-size:12px; font-weight:700}
+    .hero{display:grid;grid-template-columns:1.2fr .8fr;gap:24px;align-items:center;padding:32px 0 16px}
+    .hero h1{font-size:40px;line-height:1.1;margin:10px 0 12px}
+    .hero p{color:var(--ink-dim);max-width:56ch}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01));border:1px solid rgba(255,255,255,.06); border-radius:18px; padding:20px}
+    .stack{display:flex;flex-direction:column;gap:14px}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .btn{appearance:none;border:0;border-radius:12px;padding:12px 16px;font-weight:700;color:white;background:linear-gradient(90deg,var(--brand),var(--brand-2));cursor:pointer;transition:transform .06s ease}
+    .btn:active{transform:translateY(1px)}
+    .btn.secondary{background:#1a1f3a}
+    .btn.ghost{background:#1a1f3a;border:1px solid rgba(255,255,255,.12)}
+    .btn.loading{pointer-events:none;opacity:.85}
+    .seg{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    label{font-size:13px;color:var(--ink-dim)}
+    footer{opacity:.6;font-size:12px;margin-top:28px}
+    @media (max-width:900px){ .hero{grid-template-columns:1fr} }
+    .shake{animation:shake .25s linear 1}
+    @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+    /* Chips/KPIs menores e numa linha */
+    .row.kpis{ gap:8px; flex-wrap:nowrap }
+    .btn.badge{
+      padding:15px 20px;
+      font-size:12px;
+      line-height:1.05;
+      font-weight:600;
+      border-radius:20;
+      background:#151935;
+      border:1px solid rgba(255,255,255,.10);
+      white-space:nowrap;
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+    }
+
+    .filepicker{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;background:#12142b;border:1px solid rgba(255,255,255,.10);border-radius:12px;padding:8px 10px;position:relative}
+    .filepicker input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer}
+    .filepicker .filelabel{color:var(--ink-dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .filepicker:hover{border-color:rgba(255,255,255,.18)}
+
+    .selectx{position:relative;user-select:none;outline:0;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.12);border-radius:12px}
+    .selectx-display{padding:12px 44px 12px 12px;cursor:pointer;background:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23AAB0D5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e") no-repeat right 12px center/20px 20px}
+    .selectx.open{border-color:rgba(255,255,255,.2);box-shadow:0 0 0 3px rgba(104,71,255,.18)}
+    .selectx-list{list-style:none;margin:0;padding:6px;position:absolute;left:0;right:0;top:100%;background:#10142d;border:1px solid rgba(255,255,255,.12);border-radius:12px;display:none;z-index:30;box-shadow:0 10px 24px rgba(0,0,0,.4);gap:8px}
+    .selectx.open .selectx-list{display:grid}
+    .selectx-list li{padding:10px 12px;border-radius:10px;cursor:pointer;color:var(--ink)}
+    .selectx-list li[aria-selected="true"], .selectx-list li:hover{background:#1a1f3a}
+
+    .logs{
+      min-height:160px; max-height:280px; background:#0e1327;
+      border:1px solid rgba(255,255,255,.06); border-radius:12px; padding:10px; overflow:auto;
+      font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px;
+      white-space:pre-wrap; word-break:break-word; overflow-wrap:anywhere;
+      scrollbar-width:thin; scrollbar-color:rgba(104,71,255,.6) #0c1126;
+    }
+    .logs::-webkit-scrollbar{width:10px;height:10px}
+    .logs::-webkit-scrollbar-track{background:#0c1126;border-radius:12px}
+    .logs::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(104,71,255,.65),rgba(43,106,255,.65));border-radius:10px}
+    .logs::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,rgba(104,71,255,.85),rgba(43,106,255,.85))}
+    .logs.error{border-color:rgba(255,107,107,.6);box-shadow:0 0 0 1px rgba(255,107,107,.25) inset}
+
+    /* ===== Modal (apenas popup + fundo embaçado) ===== */
+    .modal-overlay{
+      position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+      background:rgba(5,8,20,.55); backdrop-filter:blur(2px);
+      z-index:100;
+    }
+    .modal-overlay.show{ display:flex; }
+    .modal{
+      width:min(520px, 92vw);
+      background:#121527;
+      border:1px solid rgba(255,255,255,.10);
+      border-radius:16px; padding:20px; color:var(--ink);
+      box-shadow:0 20px 50px rgba(0,0,0,.55);
+      animation:pop .12s ease-out;
+    }
+    @keyframes pop{ from{ transform:scale(.98); opacity:.6 } to{ transform:scale(1); opacity:1 } }
+    .modal header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+    .modal h3{margin:0;font-size:18px}
+    .modal p{color:var(--ink-dim);margin:8px 0 16px;white-space:pre-wrap}
+    .modal .close{
+      appearance:none;border:0;background:transparent;color:var(--ink-dim);
+      font-size:20px;line-height:1;cursor:pointer;border-radius:8px;padding:4px 8px;
+    }
+    .modal .close:hover{background:#1a1f3a}
+    .modal .actions{display:flex;justify-content:flex-end;gap:8px}
+  </style>
+</head>
+<body>
+  <header class="container nav">
+    <div class="brand">
+      <img src="/static/secshield.png" alt="MapSec" />
+      MapSec Identity
+    </div>
+    <div class="chip">RBAC • IGA • Auditoria</div>
+  </header>
+
+  <section class="container hero">
+    <div class="stack">
+      <h1>Revisão de acessos em <span style="background:linear-gradient(90deg,var(--brand),var(--brand-2));-webkit-background-clip:text;background-clip:text;color:transparent">minutos</span>, com clareza e segurança</h1>
+      <p>Automatize revisão de acessos com RBAC/IGA a partir de planilhas. Identifique riscos, destaque acessos críticos e gere um Excel pronto para revisão. Sem sofrimento com planilhas intermináveis.</p>
+      <div class="row kpis">
+        <div class="btn badge">⏱️ 1 min por perfil</div>
+        <div class="btn badge">🚨 Destaque de criticidade</div>
+        <div class="btn badge">📄 Excel pronto para revisão</div>
+      </div>
+
+    </div>
+
+    <div class="card">
+      <div class="stack">
+        <!-- SELECT CUSTOM -->
+        <div class="selectx" id="flowx" data-value="rbac" tabindex="0" role="listbox" aria-label="Fluxo">
+          <div class="selectx-display" id="flowx-display">Gerar permissões por papéis (RBAC)</div>
+          <ul class="selectx-list" id="flowx-list" role="presentation">
+            <li data-val="rbac" role="option" aria-selected="true">Gerar permissões por papéis (RBAC)</li>
+            <li data-val="iga"  role="option">Gerar permissões p/ análise de risco (IGA)</li>
+          </ul>
+        </div>
+
+        <!-- RBAC -->
+        <div id="inputs-rbac" class="seg">
+          <div>
+            <label>user_access.xlsx</label>
+            <div class="filepicker">
+              <input id="users" type="file" accept=".xlsx" />
+              <button type="button" class="btn ghost">Selecionar</button>
+              <span class="filelabel">user_access.xlsx</span>
+            </div>
+          </div>
+          <div>
+            <label>database.xlsx</label>
+            <div class="filepicker">
+              <input id="perms" type="file" accept=".xlsx" />
+              <button type="button" class="btn ghost">Selecionar</button>
+              <span class="filelabel">database.xlsx</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- IGA -->
+        <div id="inputs-iga" class="seg" style="display:none">
+          <div>
+            <label>revised_accesses.xlsx</label>
+            <div class="filepicker">
+              <input id="mapped" type="file" accept=".xlsx" />
+              <button type="button" class="btn ghost">Selecionar</button>
+              <span class="filelabel">revised_accesses.xlsx</span>
+            </div>
+          </div>
+          <div>
+            <label>database.xlsx</label>
+            <div class="filepicker">
+              <input id="perms2" type="file" accept=".xlsx" />
+              <button type="button" class="btn ghost">Selecionar</button>
+              <span class="filelabel">database.xlsx</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <button id="run" class="btn">Iniciar análise ➜</button>
+          <a id="download" class="btn secondary" style="display:none">Baixar resultado</a>
+        </div>
+
+        <div class="stack">
+          <label>Logs</label>
+          <pre id="logs" class="logs">Aguardando execução…</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="container">Desenvolvido por Ielris Marques • MapSec Identity</footer>
+
+  <!-- ===== Modal (overlay + pop-up) ===== -->
+  <div id="modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="modal" role="document">
+      <header>
+        <h3 id="modal-title">Atenção</h3>
+        <button class="close" id="modal-close" aria-label="Fechar">✕</button>
+      </header>
+      <p id="modal-message">Mensagem</p>
+      <div class="actions">
+        <button class="btn" id="modal-ok">Entendi</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== Modal helpers (somente popup) =====
+    const modal = document.getElementById('modal');
+    const modalMsg = document.getElementById('modal-message');
+    const modalClose = document.getElementById('modal-close');
+    const modalOk = document.getElementById('modal-ok');
+
+    function showModal(msg, title='Atenção'){
+      document.getElementById('modal-title').textContent = title;
+      modalMsg.textContent = msg;
+      modal.classList.add('show');
+      modal.setAttribute('aria-hidden','false');
+      document.body.style.overflow = 'hidden';
+      modalOk.focus();
+    }
+    function hideModal(){
+      modal.classList.remove('show');
+      modal.setAttribute('aria-hidden','true');
+      document.body.style.overflow = '';
+    }
+    modalClose.addEventListener('click', hideModal);
+    modalOk.addEventListener('click', hideModal);
+    modal.addEventListener('click', (e)=>{ if(e.target === modal) hideModal(); });
+    window.addEventListener('keydown', (e)=>{ if(e.key === 'Escape' && modal.classList.contains('show')) hideModal(); });
+
+    // ----- Select custom -----
+    (function(){
+      const flowx = document.getElementById('flowx');
+      const display = document.getElementById('flowx-display');
+      const list = document.getElementById('flowx-list');
+      const items = Array.from(list.querySelectorAll('li'));
+
+      function setValue(val, label){
+        flowx.dataset.value = val;
+        display.textContent = label;
+        items.forEach(li => li.setAttribute('aria-selected', String(li.dataset.val===val)));
+
+        const isRBAC = val === 'rbac';
+        document.getElementById('inputs-rbac').style.display = isRBAC ? 'grid' : 'none';
+        document.getElementById('inputs-iga').style.display  = isRBAC ? 'none' : 'grid';
+        document.getElementById('logs').textContent = 'Aguardando execução…';
+        document.getElementById('download').style.display = 'none';
+      }
+
+      display.addEventListener('click', ()=> flowx.classList.toggle('open'));
+      items.forEach(li => li.addEventListener('click', ()=>{
+        setValue(li.dataset.val, li.textContent.trim());
+        flowx.classList.remove('open');
+      }));
+      document.addEventListener('click', (e)=>{
+        if(!flowx.contains(e.target)) flowx.classList.remove('open');
+      });
+      flowx.addEventListener('keydown', (e)=>{
+        if(e.key==='Enter' || e.key===' '){ e.preventDefault(); flowx.classList.toggle('open'); }
+        if(e.key==='Escape'){ flowx.classList.remove('open'); }
+      });
+
+      setValue(flowx.dataset.value, items[0].textContent.trim());
+    })();
+
+    // ----- Filepicker -----
+    document.querySelectorAll('.filepicker input[type="file"]').forEach(inp=>{
+      const label = inp.parentElement.querySelector('.filelabel');
+      const button = inp.parentElement.querySelector('.btn.ghost');
+      const update = ()=>{ if(inp.files[0]) label.textContent = inp.files[0].name; };
+      inp.addEventListener('change', update);
+      button.addEventListener('click', ()=> inp.click());
+    });
+
+    // ----- Execução -----
+    const logs = document.getElementById('logs');
+    const runBtn = document.getElementById('run');
+    const downloadLink = document.getElementById('download');
+
+    function log(line){
+      logs.textContent += `\n${line}`;
+      const LIMIT = 20000;
+      if (logs.textContent.length > LIMIT){
+        logs.textContent = '…(log truncado)…\n' + logs.textContent.slice(-(LIMIT - 300));
+      }
+      logs.scrollTop = logs.scrollHeight;
+    }
+
+    runBtn.addEventListener('click', async () => {
+      logs.textContent = 'Iniciando revisão de acessos…';
+      logs.classList.remove('error');
+      downloadLink.style.display = 'none';
+      runBtn.classList.add('loading'); runBtn.textContent = 'Processando…';
+
+      try{
+        const fd = new FormData();
+        let url = '';
+
+        const selectedFlow = document.getElementById('flowx').dataset.value;
+
+        if(selectedFlow === 'rbac'){
+          const users = document.getElementById('users').files[0];
+          const perms = document.getElementById('perms').files[0];
+          if(!users || !perms){
+            showModal('Selecione user_access.xlsx e database.xlsx.');
+            runBtn.classList.remove('loading'); runBtn.textContent = 'Iniciar análise ➜';
+            return;
+          }
+          fd.append('grupos_usuario', users);
+          fd.append('dados_sistema', perms);
+          url = '/analyze/rbac';
+          log('➡️ Fluxo RBAC selecionado.');
+        }else{
+          const mapped = document.getElementById('mapped').files[0];
+          const perms2 = document.getElementById('perms2').files[0];
+          if(!mapped || !perms2){
+            showModal('Selecione revised_accesses.xlsx e database.xlsx.');
+            runBtn.classList.remove('loading'); runBtn.textContent = 'Iniciar análise ➜';
+            return;
+          }
+          fd.append('acessos_mapeados', mapped);
+          fd.append('dados_sistema', perms2);
+          url = '/analyze/iga';
+          log('➡️ Fluxo IGA selecionado.');
+        }
+
+        log('⏳ Processando…');
+        const res = await fetch(url, { method:'POST', body: fd });
+        if(!res.ok){
+          const t = await res.text();
+          throw new Error(t);
+        }
+
+        // Se for IGA, ler header "X-IGA-Removed" (mantido)
+        if (selectedFlow !== 'rbac') {
+          const removed = res.headers.get('x-iga-removed');
+          if (removed && Number(removed) > 0) {
+            log('🧹 Acessos críticos removidos: ' + removed);
+          }
+        }
+
+        const blob = await res.blob();
+        const fname = (res.headers.get('content-disposition')||'').split('filename=')[1] || 'resultado.xlsx';
+        const urlBlob = URL.createObjectURL(blob);
+        downloadLink.href = urlBlob;
+        downloadLink.download = fname.replace(/"/g,'');
+        downloadLink.style.display = 'inline-block';
+        log('✅ Arquivo gerado com sucesso. Clique em "Baixar resultado".');
+      }catch(err){
+        console.error(err);
+        log('❌ Erro: ' + err.message);
+        runBtn.classList.add('shake');
+        setTimeout(()=>runBtn.classList.remove('shake'), 300);
+        logs.classList.add('error');
+        showModal('Falha ao processar. Veja os logs para detalhes.', 'Erro');
+      }finally{
+        runBtn.classList.remove('loading'); runBtn.textContent = 'Iniciar análise ➜';
+      }
+    });
+  </script>
+</body>
+</html>
